@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mileage Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f5f4;
+      --surface: #ffffff;
+      --border: #e7e5e4;
+      --text: #1c1917;
+      --muted: #78716c;
+      --accent: #2563eb;
+      --accent-light: #eff6ff;
+      --accent-dark: #1d4ed8;
+      --danger: #dc2626;
+      --bar: #93c5fd;
+      --bar-current: #2563eb;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+      --irs-rate: 0.70;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    header {
+      max-width: 900px;
+      margin: 0 auto 28px;
+    }
+
+    header h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -.02em;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: .875rem;
+      margin-top: 2px;
+    }
+
+    .container { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── Stats cards ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-label {
+      font-size: .75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .card-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -.03em;
+      line-height: 1;
+    }
+
+    .card-sub {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ── Chart ── */
+    .chart-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-title {
+      font-size: .875rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 20px;
+    }
+
+    .chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 140px;
+    }
+
+    .bar-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+      justify-content: flex-end;
+    }
+
+    .bar-label-top {
+      font-size: .65rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      min-height: 14px;
+    }
+
+    .bar {
+      width: 100%;
+      border-radius: 4px 4px 0 0;
+      background: var(--bar);
+      transition: height .3s ease;
+      min-height: 0;
+    }
+
+    .bar.current { background: var(--bar-current); }
+    .bar.empty { background: var(--border); min-height: 3px; }
+
+    .bar-label-bottom {
+      font-size: .7rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* ── Form ── */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 500px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    input, select, textarea {
+      font-family: inherit;
+      font-size: .9rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      color: var(--text);
+      transition: border-color .15s;
+      width: 100%;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #fff;
+    }
+
+    textarea { resize: vertical; min-height: 72px; }
+
+    .client-row { display: flex; gap: 8px; align-items: flex-start; }
+    .client-row select { flex: 1; }
+
+    #add-client-wrap {
+      display: none;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    #add-client-wrap.visible { display: flex; }
+
+    #add-client-wrap input { flex: 1; }
+
+    .btn {
+      font-family: inherit;
+      font-size: .875rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 9px 16px;
+      transition: background .15s, opacity .15s;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--accent-dark); }
+
+    .btn-ghost {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover { background: var(--border); }
+
+    .btn-sm {
+      font-size: .75rem;
+      padding: 6px 11px;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: .9rem;
+      transition: color .15s, background .15s;
+      line-height: 1;
+    }
+
+    .btn-danger-ghost:hover { color: var(--danger); background: #fef2f2; }
+
+    .submit-row {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+
+    /* ── Trip log ── */
+    .log-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .log-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .875rem;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 10px 16px;
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .1s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--bg); }
+
+    td {
+      padding: 12px 16px;
+      vertical-align: top;
+    }
+
+    .td-date { white-space: nowrap; font-weight: 500; }
+
+    .td-miles { font-weight: 600; }
+
+    .td-deduction { color: #16a34a; font-weight: 600; }
+
+    .client-pill {
+      display: inline-block;
+      background: var(--accent-light);
+      color: var(--accent-dark);
+      border-radius: 99px;
+      font-size: .72rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      white-space: nowrap;
+    }
+
+    .trip-purpose {
+      font-size: .78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: .875rem;
+    }
+
+    /* ── Footer ── */
+    footer {
+      max-width: 900px;
+      margin: 12px auto 0;
+      font-size: .75rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Mileage Tracker</h1>
+  <p id="year-label">Loading…</p>
+</header>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="card">
+      <div class="card-label">Total Miles</div>
+      <div class="card-value" id="stat-miles">0</div>
+      <div class="card-sub">this year</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Tax Deduction</div>
+      <div class="card-value" id="stat-deduction">$0</div>
+      <div class="card-sub" id="stat-deduction-sub">@ $0.70/mile</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Trips Logged</div>
+      <div class="card-value" id="stat-trips">0</div>
+      <div class="card-sub">this year</div>
+    </div>
+    <div class="card">
+      <div class="card-label">This Month</div>
+      <div class="card-value" id="stat-month">0</div>
+      <div class="card-sub">miles</div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-wrap">
+    <div class="section-title">Monthly Miles — <span id="chart-year"></span></div>
+    <div class="chart" id="chart"></div>
+  </div>
+
+  <!-- Form -->
+  <div class="form-card">
+    <div class="section-title" style="margin-bottom:18px;">Log a Trip</div>
+    <form id="trip-form">
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label for="f-date">Date</label>
+          <input type="date" id="f-date" required />
+        </div>
+
+        <div class="form-group">
+          <label for="f-miles">Miles</label>
+          <input type="number" id="f-miles" min="0.1" step="0.1" placeholder="0.0" required />
+        </div>
+
+        <div class="form-group">
+          <label for="f-client">Client</label>
+          <div class="client-row">
+            <select id="f-client"></select>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-client">+ Add</button>
+          </div>
+          <div id="add-client-wrap">
+            <input type="text" id="f-new-client" placeholder="Client name" maxlength="60" />
+            <button type="button" class="btn btn-primary btn-sm" id="btn-save-client">Save</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="f-purpose">Business Purpose</label>
+          <textarea id="f-purpose" placeholder="e.g. Client meeting, site visit…"></textarea>
+        </div>
+
+        <div class="submit-row">
+          <button type="submit" class="btn btn-primary">Log Trip</button>
+        </div>
+
+      </div>
+    </form>
+  </div>
+
+  <!-- Trip log -->
+  <div class="log-card">
+    <div class="log-header">
+      <span class="section-title" style="margin:0;">Trip Log</span>
+      <button class="btn btn-ghost btn-sm" id="btn-export">Export CSV</button>
+    </div>
+    <div id="log-body"></div>
+  </div>
+
+</div>
+
+<footer>$0.70/mile (2025 IRS standard rate — update annually)</footer>
+
+<script>
+  // ── Constants ────────────────────────────────────────────────────
+  const IRS_RATE = 0.70;
+  const STORAGE_KEY = 'mileage_tracker_trips';
+  const CLIENTS_KEY = 'mileage_tracker_clients';
+  const SEED_KEY    = 'mileage_tracker_seeded';
+
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  const DEFAULT_CLIENTS = [
+    'Double Apple','MS Equipment','Bugg Control',
+    'Sunshine Learning','Crystal Beach','Other'
+  ];
+
+  const SEED_TRIPS = [
+    { date: '2026-03-12', miles: 8.0, client: 'Double Apple', purpose: 'Client meeting' },
+    { date: '2026-04-26', miles: 8.0, client: 'Double Apple', purpose: 'Client meeting' },
+    { date: '2026-04-28', miles: 8.0, client: 'Double Apple', purpose: 'Client meeting' },
+    { date: '2026-05-21', miles: 8.0, client: 'Double Apple', purpose: 'Client meeting' },
+  ];
+
+  // ── State ─────────────────────────────────────────────────────────
+  let trips   = [];
+  let clients = [];
+
+  function loadData() {
+    trips   = JSON.parse(localStorage.getItem(STORAGE_KEY)  || '[]');
+    clients = JSON.parse(localStorage.getItem(CLIENTS_KEY)  || 'null') || [...DEFAULT_CLIENTS];
+
+    // Seed only on first ever load
+    if (!localStorage.getItem(SEED_KEY)) {
+      SEED_TRIPS.forEach(t => trips.push({ ...t, id: uid() }));
+      localStorage.setItem(SEED_KEY, '1');
+      saveTrips();
+    }
+  }
+
+  function saveTrips()   { localStorage.setItem(STORAGE_KEY,  JSON.stringify(trips));   }
+  function saveClients() { localStorage.setItem(CLIENTS_KEY,  JSON.stringify(clients)); }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+  // ── Date helpers ──────────────────────────────────────────────────
+  const NOW       = new Date();
+  const THIS_YEAR = NOW.getFullYear();
+  const THIS_MON  = NOW.getMonth(); // 0-based
+
+  function tripYear(t)  { return parseInt(t.date.slice(0,4), 10); }
+  function tripMonth(t) { return parseInt(t.date.slice(5,7), 10) - 1; } // 0-based
+
+  function fmt(dateStr) {
+    // Parse as local date (avoid UTC shift)
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+  }
+
+  // ── Stats ─────────────────────────────────────────────────────────
+  function renderStats() {
+    const yearTrips  = trips.filter(t => tripYear(t) === THIS_YEAR);
+    const totalMiles = yearTrips.reduce((s, t) => s + t.miles, 0);
+    const deduction  = totalMiles * IRS_RATE;
+    const monthMiles = yearTrips.filter(t => tripMonth(t) === THIS_MON)
+                                .reduce((s, t) => s + t.miles, 0);
+
+    document.getElementById('stat-miles').textContent      = totalMiles % 1 ? totalMiles.toFixed(1) : totalMiles;
+    document.getElementById('stat-deduction').textContent  = '$' + deduction.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+    document.getElementById('stat-deduction-sub').textContent = `@ $${IRS_RATE.toFixed(2)}/mile`;
+    document.getElementById('stat-trips').textContent      = yearTrips.length;
+    document.getElementById('stat-month').textContent      = monthMiles % 1 ? monthMiles.toFixed(1) : monthMiles;
+  }
+
+  // ── Chart ─────────────────────────────────────────────────────────
+  function renderChart() {
+    document.getElementById('chart-year').textContent = THIS_YEAR;
+
+    const monthTotals = Array(12).fill(0);
+    trips.filter(t => tripYear(t) === THIS_YEAR)
+         .forEach(t => { monthTotals[tripMonth(t)] += t.miles; });
+
+    const max = Math.max(...monthTotals, 1);
+    const chart = document.getElementById('chart');
+    chart.innerHTML = '';
+
+    monthTotals.forEach((miles, i) => {
+      const pct     = miles / max;
+      const barH    = Math.max(pct * 110, miles > 0 ? 4 : 0); // px, max 110
+      const isCur   = i === THIS_MON;
+
+      const col = document.createElement('div');
+      col.className = 'bar-col';
+
+      const topLabel = document.createElement('div');
+      topLabel.className = 'bar-label-top';
+      topLabel.textContent = miles > 0 ? (miles % 1 ? miles.toFixed(1) : miles) : '';
+
+      const bar = document.createElement('div');
+      bar.className = 'bar' + (isCur ? ' current' : '') + (miles === 0 ? ' empty' : '');
+      bar.style.height = (miles > 0 ? barH : 3) + 'px';
+
+      const botLabel = document.createElement('div');
+      botLabel.className = 'bar-label-bottom';
+      botLabel.textContent = MONTHS[i];
+
+      col.append(topLabel, bar, botLabel);
+      chart.appendChild(col);
+    });
+  }
+
+  // ── Client dropdown ───────────────────────────────────────────────
+  function renderClients(selected) {
+    const sel = document.getElementById('f-client');
+    sel.innerHTML = '';
+    clients.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = opt.textContent = c;
+      if (c === selected) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  // ── Trip log table ────────────────────────────────────────────────
+  function renderLog() {
+    const body    = document.getElementById('log-body');
+    const sorted  = [...trips].sort((a, b) => b.date.localeCompare(a.date));
+
+    if (sorted.length === 0) {
+      body.innerHTML = '<div class="empty-state">No trips logged yet. Add your first trip above.</div>';
+      return;
+    }
+
+    const table = document.createElement('table');
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Miles</th>
+          <th>Deduction</th>
+          <th>Client &amp; Purpose</th>
+          <th></th>
+        </tr>
+      </thead>`;
+
+    const tbody = document.createElement('tbody');
+    sorted.forEach(t => {
+      const deduction = (t.miles * IRS_RATE).toFixed(2);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="td-date">${fmt(t.date)}</td>
+        <td class="td-miles">${t.miles % 1 ? t.miles.toFixed(1) : t.miles}</td>
+        <td class="td-deduction">$${deduction}</td>
+        <td>
+          <span class="client-pill">${esc(t.client)}</span>
+          ${t.purpose ? `<div class="trip-purpose">${esc(t.purpose)}</div>` : ''}
+        </td>
+        <td style="text-align:right;">
+          <button class="btn-danger-ghost" data-id="${t.id}" title="Delete trip">🗑</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    body.innerHTML = '';
+    body.appendChild(table);
+
+    tbody.addEventListener('click', e => {
+      const btn = e.target.closest('[data-id]');
+      if (!btn) return;
+      if (!confirm('Delete this trip?')) return;
+      trips = trips.filter(t => t.id !== btn.dataset.id);
+      saveTrips();
+      refresh();
+    });
+  }
+
+  function esc(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Full refresh ──────────────────────────────────────────────────
+  function refresh() {
+    renderStats();
+    renderChart();
+    renderLog();
+  }
+
+  // ── Form ──────────────────────────────────────────────────────────
+  function initForm() {
+    // Default date to today
+    const today = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    document.getElementById('f-date').value =
+      `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+
+    document.getElementById('trip-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const trip = {
+        id:      uid(),
+        date:    document.getElementById('f-date').value,
+        miles:   parseFloat(document.getElementById('f-miles').value),
+        client:  document.getElementById('f-client').value,
+        purpose: document.getElementById('f-purpose').value.trim(),
+      };
+      trips.push(trip);
+      saveTrips();
+      document.getElementById('f-miles').value   = '';
+      document.getElementById('f-purpose').value = '';
+      refresh();
+    });
+
+    // Add-client flow
+    document.getElementById('btn-add-client').addEventListener('click', () => {
+      const wrap = document.getElementById('add-client-wrap');
+      wrap.classList.toggle('visible');
+      if (wrap.classList.contains('visible')) document.getElementById('f-new-client').focus();
+    });
+
+    document.getElementById('btn-save-client').addEventListener('click', () => {
+      const input = document.getElementById('f-new-client');
+      const name  = input.value.trim();
+      if (!name) return;
+      if (!clients.includes(name)) {
+        // Insert before "Other"
+        const otherIdx = clients.indexOf('Other');
+        if (otherIdx >= 0) clients.splice(otherIdx, 0, name);
+        else clients.push(name);
+        saveClients();
+      }
+      renderClients(name);
+      input.value = '';
+      document.getElementById('add-client-wrap').classList.remove('visible');
+    });
+
+    // Allow Enter in new-client input to save
+    document.getElementById('f-new-client').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-save-client').click(); }
+    });
+  }
+
+  // ── Export CSV ────────────────────────────────────────────────────
+  document.getElementById('btn-export').addEventListener('click', () => {
+    const rows = [['Date','Miles','Deduction','Client','Purpose']];
+    [...trips]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .forEach(t => {
+        rows.push([
+          t.date,
+          t.miles,
+          (t.miles * IRS_RATE).toFixed(2),
+          t.client,
+          t.purpose || ''
+        ]);
+      });
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a    = document.createElement('a');
+    a.href     = URL.createObjectURL(blob);
+    a.download = `mileage_log_${THIS_YEAR}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // ── Init ──────────────────────────────────────────────────────────
+  document.getElementById('year-label').textContent = `${THIS_YEAR} business mileage`;
+  loadData();
+  renderClients();
+  initForm();
+  refresh();
+</script>
+</body>
+</html>
